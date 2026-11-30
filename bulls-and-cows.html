@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bulls & Cows — Vault Protocol</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    overflow: hidden;
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #07111c;
+    color: #eaf6ff;
+}
+
+canvas {
+    display: block;
+}
+
+#gameUI {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+}
+
+.panel {
+    pointer-events: auto;
+    background: rgba(9, 20, 33, 0.92);
+    border: 1px solid rgba(95, 190, 255, 0.25);
+    border-radius: 14px;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+}
+
+#title {
+    position: absolute;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+}
+
+#title h1 {
+    margin: 0;
+    font-size: 24px;
+    letter-spacing: 5px;
+    color: #8be5ff;
+    text-shadow: 0 0 15px #00aaff;
+}
+
+#title p {
+    margin: 8px 0 0;
+    color: #829bad;
+    font-size: 11px;
+    letter-spacing: 3px;
+}
+
+#leftPanel {
+    position: absolute;
+    left: 25px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 280px;
+    padding: 22px;
+}
+
+#rightPanel {
+    position: absolute;
+    right: 25px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 310px;
+    max-height: 75vh;
+    display: flex;
+    flex-direction: column;
+    padding: 22px;
+}
+
+.sectionTitle {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: #8be5ff;
+    margin-bottom: 18px;
+}
+
+#attemptCounter {
+    font-size: 34px;
+    font-weight: 700;
+    margin-bottom: 5px;
+}
+
+#attemptCounter span {
+    color: #7d91a4;
+    font-size: 17px;
+}
+
+#attemptLabel {
+    font-size: 11px;
+    color: #71889d;
+    letter-spacing: 2px;
+}
+
+#guessInput {
+    width: 100%;
+    margin-top: 22px;
+    padding: 14px;
+    border-radius: 9px;
+    border: 1px solid #35617d;
+    background: #0b1a29;
+    color: #b8f1ff;
+    font-size: 26px;
+    letter-spacing: 10px;
+    text-align: center;
+    outline: none;
+}
+
+#guessInput:focus {
+    border-color: #57d9ff;
+    box-shadow: 0 0 15px rgba(40,180,255,0.2);
+}
+
+#keypad {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 7px;
+    margin-top: 15px;
+}
+
+.key {
+    padding: 11px 0;
+    border-radius: 7px;
+    border: 1px solid #29485e;
+    background: #13283a;
+    color: #c5e7ff;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.key:hover {
+    background: #24516d;
+    border-color: #65d6ff;
+}
+
+.key:active,
+#clearBtn:active,
+#submitBtn:active,
+#startBtn:active {
+    transform: scale(0.96);
+}
+
+#submitBtn {
+    width: 100%;
+    margin-top: 15px;
+    padding: 14px;
+    background: linear-gradient(135deg, #0098d8, #00d4ff);
+    border: none;
+    border-radius: 8px;
+    color: #061421;
+    font-weight: 800;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+#submitBtn:hover {
+    filter: brightness(1.2);
+    transform: translateY(-1px);
+}
+
+#submitBtn:disabled,
+#clearBtn:disabled,
+.key:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+    transform: none;
+    filter: none;
+}
+
+#startBtn {
+    width: 100%;
+    margin-top: 15px;
+    padding: 14px;
+    background: linear-gradient(135deg, #0098d8, #00d4ff);
+    border: none;
+    border-radius: 8px;
+    color: #061421;
+    font-weight: 800;
+    letter-spacing: 2px;
+    cursor: pointer;
+}
+
+#clearBtn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 11px;
+    background: transparent;
+    border: 1px solid #37566b;
+    border-radius: 8px;
+    color: #89a6bd;
+    cursor: pointer;
+}
+
+#clearBtn:hover {
+    background: #172a3b;
+}
+
+#message {
+    min-height: 22px;
+    margin-top: 12px;
+    color: #ffb96b;
+    font-size: 12px;
+    text-align: center;
+}
+
+#history {
+    overflow-y: auto;
+    flex: 1;
+    min-height: 150px;
+    max-height: 55vh;
+}
+
+.historyItem {
+    padding: 12px 10px;
+    margin-bottom: 9px;
+    background: rgba(20, 42, 60, 0.8);
+    border: 1px solid rgba(60, 120, 160, 0.15);
+    border-radius: 8px;
+    animation: logEntryIn 360ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+@keyframes logEntryIn {
+    from { opacity: 0; transform: translateX(18px) scale(.98); }
+    to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.historyTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.historyGuess {
+    font-size: 20px;
+    letter-spacing: 5px;
+    color: #b9ecff;
+    font-weight: 700;
+}
+
+.historyAttempt {
+    font-size: 10px;
+    color: #6e8498;
+}
+
+.badges {
+    display: flex;
+    gap: 8px;
+    margin-top: 9px;
+}
+
+.badge {
+    font-size: 11px;
+    padding: 5px 9px;
+    border-radius: 5px;
+    font-weight: 700;
+}
+
+.bulls {
+    background: rgba(36, 220, 135, 0.15);
+    color: #45ffae;
+    border: 1px solid rgba(36, 220, 135, 0.35);
+}
+
+.cows {
+    background: rgba(255, 193, 58, 0.15);
+    color: #ffd56b;
+    border: 1px solid rgba(255, 193, 58, 0.35);
+}
+
+#legend {
+    margin-top: 15px;
+    font-size: 11px;
+    color: #748ba0;
+    line-height: 1.8;
+}
+
+#legend strong {
+    color: #a8c9df;
+}
+
+#modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    backdrop-filter: blur(7px);
+    animation: overlayIn 240ms ease-out both;
+}
+
+@keyframes overlayIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+#modalBox {
+    width: min(90%, 400px);
+    text-align: center;
+    padding: 35px;
+    border: 1px solid #38cfff;
+    background: #0c1b29;
+    border-radius: 18px;
+    box-shadow: 0 0 60px rgba(0,180,255,0.2);
+    max-height: 90vh;
+    overflow-y: auto;
+    animation: resultPop 360ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+@keyframes resultPop {
+    from { opacity: 0; transform: translateY(16px) scale(.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+#modalTitle {
+    font-size: 30px;
+    letter-spacing: 3px;
+    color: #8be5ff;
+}
+
+#modalText {
+    color: #9cb6ca;
+    line-height: 1.8;
+    margin: 20px 0;
+}
+
+#secretReveal {
+    font-size: 40px;
+    letter-spacing: 12px;
+    color: #66ffc0;
+    margin: 20px 0;
+    text-shadow: 0 0 20px rgba(60,255,180,0.3);
+}
+
+#resultLogTitle {
+    margin-top: 24px;
+    color: #8be5ff;
+    font-size: 11px;
+    letter-spacing: 2px;
+}
+
+#resultHistory {
+    max-height: 28vh;
+    overflow-y: auto;
+    margin-top: 10px;
+    text-align: left;
+    padding-right: 7px;
+}
+
+#history,
+#modalBox {
+    scrollbar-width: thin;
+    scrollbar-color: #2b8eae #102638;
+}
+
+#resultHistory::-webkit-scrollbar,
+#history::-webkit-scrollbar,
+#modalBox::-webkit-scrollbar {
+    width: 8px;
+}
+
+#resultHistory::-webkit-scrollbar-track,
+#history::-webkit-scrollbar-track,
+#modalBox::-webkit-scrollbar-track {
+    background: #102638;
+    border-radius: 8px;
+}
+
+#resultHistory::-webkit-scrollbar-thumb,
+#history::-webkit-scrollbar-thumb,
+#modalBox::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #35c8ed, #237393);
+    border: 2px solid #102638;
+    border-radius: 8px;
+}
+
+#resultHistory::-webkit-scrollbar-thumb:hover,
+#history::-webkit-scrollbar-thumb:hover,
+#modalBox::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, #69e2ff, #35a4c9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+#restartBtn {
+    display: block;
+    margin: 24px auto 0;
+    padding: 14px 28px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #00a8e8, #48e6ff);
+    font-weight: 800;
+    letter-spacing: 2px;
+    cursor: pointer;
+    color: #041421;
+}
+
+#restartBtn:hover {
+    filter: brightness(1.2);
+}
+
+#footer {
+    position: absolute;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #40566a;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-align: center;
+}
+
+@media(max-width:1000px) {
+    #leftPanel {
+        left: 12px;
+        width: 245px;
+    }
+
+    #rightPanel {
+        right: 12px;
+        width: 250px;
+    }
+
+    #title h1 {
+        font-size: 18px;
+    }
+}
+
+@media(max-width:760px) {
+    #title {
+        top: 10px;
+    }
+
+    #title h1 {
+        font-size: 16px;
+        letter-spacing: 3px;
+    }
+
+    #title p {
+        font-size: 9px;
+    }
+
+    #leftPanel {
+        top: auto;
+        bottom: 10px;
+        left: 10px;
+        transform: none;
+        width: calc(50% - 15px);
+        padding: 12px;
+    }
+
+    #rightPanel {
+        top: auto;
+        bottom: 10px;
+        right: 10px;
+        transform: none;
+        width: calc(50% - 15px);
+        max-height: 40vh;
+        padding: 12px;
+    }
+
+    #attemptCounter {
+        font-size: 24px;
+    }
+
+    #guessInput {
+        font-size: 20px;
+        padding: 10px;
+        letter-spacing: 5px;
+    }
+
+    .key {
+        padding: 8px 0;
+    }
+
+    #keypad {
+        gap: 4px;
+    }
+
+    #footer {
+        display: none;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div id="gameUI">
+
+    <div id="title">
+        <h1>VAULT PROTOCOL</h1>
+        <p>BULLS & COWS // SECURITY BREACH</p>
+    </div>
+
+    <div id="leftPanel" class="panel">
+
+        <div class="sectionTitle">ACCESS TERMINAL</div>
+
+        <div id="attemptCounter">
+            10 <span>/ 10</span>
+        </div>
+
+        <div id="attemptLabel">REMAINING ATTEMPTS</div>
+
+        <input
+            id="guessInput"
+            maxlength="4"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="----"
+        >
+
+        <div id="keypad">
+            <button class="key" data-num="1">1</button>
+            <button class="key" data-num="2">2</button>
+            <button class="key" data-num="3">3</button>
+            <button class="key" data-num="4">4</button>
+            <button class="key" data-num="5">5</button>
+            <button class="key" data-num="6">6</button>
+            <button class="key" data-num="7">7</button>
+            <button class="key" data-num="8">8</button>
+            <button class="key" data-num="9">9</button>
+            <button class="key" data-num="0">0</button>
+        </div>
+
+        <button id="startBtn">START GAME</button>
+        <button id="submitBtn" disabled>SUBMIT GUESS</button>
+        <button id="clearBtn">CLEAR INPUT</button>
+
+        <div id="message"></div>
+
+    </div>
+
+    <div id="rightPanel" class="panel">
+
+        <div class="sectionTitle">DECRYPTION LOG</div>
+
+        <div id="history"></div>
+
+        <div id="legend">
+            <strong>● BULLS</strong> — Correct digit and position<br>
+            <strong>● COWS</strong> — Correct digit, wrong position
+        </div>
+
+    </div>
+
+    <div id="footer">
+        SECURE SYSTEM // CODE LENGTH: 4 // NO REPEATING DIGITS
+    </div>
+
+</div>
+
+<div id="modal">
+    <div id="modalBox" class="panel">
+        <div id="modalTitle">VAULT UNLOCKED</div>
+        <div id="modalText"></div>
+        <div id="secretReveal"></div>
+        <div id="resultLogTitle">YOUR DECRYPTION LOG</div>
+        <div id="resultHistory"></div>
+        <button id="restartBtn">PLAY AGAIN</button>
+    </div>
+</div>
+
+<script type="module">
+
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+// ----------------------------------------------------
+// GAME STATE
+// ----------------------------------------------------
+
+let secret = "";
+let attempts = 0;
+let maxAttempts = 10;
+let gameOver = false;
+let gameStarted = false;
+
+const input = document.getElementById("guessInput");
+const startBtn = document.getElementById("startBtn");
+const submitBtn = document.getElementById("submitBtn");
+const clearBtn = document.getElementById("clearBtn");
+const historyPanel = document.getElementById("history");
+const counter = document.getElementById("attemptCounter");
+const message = document.getElementById("message");
+const modal = document.getElementById("modal");
+const modalTitle = document.getElementById("modalTitle");
+const modalText = document.getElementById("modalText");
+const secretReveal = document.getElementById("secretReveal");
+const resultHistory = document.getElementById("resultHistory");
+
+function generateSecret() {
+    const digits = [...Array(10).keys()];
+
+    for (let i = digits.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [digits[i], digits[j]] = [digits[j], digits[i]];
+    }
+
+    return digits.slice(0, 4).join("");
+}
+
+function calculateScore(guess, secret) {
+    const guessDigits = String(guess);
+    const secretDigits = String(secret);
+
+    if (!/^\d{4}$/.test(guessDigits) || !/^\d{4}$/.test(secretDigits)) {
+        throw new Error("A guess and secret must both contain exactly 4 digits.");
+    }
+
+    let bulls = 0;
+    let sharedDigits = 0;
+
+    for (let i = 0; i < 4; i++) {
+        if (guessDigits[i] === secretDigits[i]) bulls++;
+        if (secretDigits.includes(guessDigits[i])) sharedDigits++;
+    }
+
+    return { bulls, cows: sharedDigits - bulls };
+}
+
+function validateGuess(guess) {
+    if (!/^\d{4}$/.test(guess)) {
+        return "Enter exactly 4 digits.";
+    }
+
+    if (new Set(guess).size !== 4) {
+        return "Digits cannot repeat.";
+    }
+
+    return null;
+}
+
+function updateCounter() {
+    counter.innerHTML = `${maxAttempts - attempts} <span>/ 10</span>`;
+}
+
+function addHistory(guess, bulls, cows) {
+    const item = document.createElement("div");
+    item.className = "historyItem";
+
+    item.innerHTML = `
+        <div class="historyTop">
+            <div class="historyGuess">${guess}</div>
+            <div class="historyAttempt">#${attempts}</div>
+        </div>
+        <div class="badges">
+            <div class="badge bulls">🐂 ${bulls} Bulls</div>
+            <div class="badge cows">🐄 ${cows} Cows</div>
+        </div>
+    `;
+
+    historyPanel.prepend(item);
+}
+
+function endGame(win) {
+    gameOver = true;
+
+    // Keep a copy of every guess and its score alongside the revealed code so
+    // the player can review the full run after either outcome.
+    resultHistory.replaceChildren(...Array.from(historyPanel.children, item => item.cloneNode(true)));
+
+    modal.style.display = "flex";
+
+    if (win) {
+        modalTitle.textContent = "VAULT UNLOCKED";
+        modalTitle.style.color = "#6dffc0";
+
+        modalText.innerHTML =
+            `Security protocol bypassed.<br>
+            You cracked the code in ${attempts} ${attempts === 1 ? "attempt" : "attempts"}.`;
+
+        openVault();
+    } else {
+        modalTitle.textContent = "ACCESS DENIED";
+        modalTitle.style.color = "#ff7171";
+
+        modalText.innerHTML =
+            "Maximum attempts exceeded.<br>The vault remains secured.";
+
+        closeVault();
+    }
+
+    secretReveal.textContent = secret;
+}
+
+function submitGuess() {
+    if (!gameStarted || gameOver) return;
+
+    const guess = input.value;
+
+    const error = validateGuess(guess);
+
+    if (error) {
+        message.textContent = error;
+        return;
+    }
+
+    // Fail visibly if game setup did not produce a secret instead of silently
+    // recording a misleading 0 Bulls / 0 Cows result.
+    if (!/^\d{4}$/.test(secret)) {
+        message.textContent = "The game code did not initialize. Please restart the game.";
+        console.error("Invalid Bulls & Cows secret:", secret);
+        return;
+    }
+
+    message.textContent = "";
+
+    attempts++;
+
+    const score = calculateScore(guess, secret);
+
+    addHistory(guess, score.bulls, score.cows);
+
+    updateCounter();
+
+    updateDials(guess);
+
+    input.value = "";
+
+    if (score.bulls === 4) {
+        setTimeout(() => endGame(true), 900);
+        return;
+    }
+
+    if (attempts >= maxAttempts) {
+        setTimeout(() => endGame(false), 600);
+    }
+}
+
+// ----------------------------------------------------
+// UI INPUT
+// ----------------------------------------------------
+
+input.addEventListener("input", () => {
+    input.value = input.value.replace(/\D/g, "").slice(0, 4);
+
+    updateDials(input.value);
+});
+
+input.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+        submitGuess();
+    }
+});
+
+submitBtn.addEventListener("click", submitGuess);
+
+clearBtn.addEventListener("click", () => {
+    input.value = "";
+    message.textContent = "";
+    updateDials("");
+});
+
+document.querySelectorAll(".key").forEach(button => {
+    button.addEventListener("click", () => {
+        if (gameOver) return;
+
+        const digit = button.dataset.num;
+
+        if (input.value.length >= 4) return;
+
+        if (input.value.includes(digit)) {
+            message.textContent = "Digits cannot repeat.";
+            return;
+        }
+
+        input.value += digit;
+        message.textContent = "";
+
+        updateDials(input.value);
+    });
+});
+
+document.getElementById("restartBtn").addEventListener("click", resetGame);
+startBtn.addEventListener("click", startGame);
+
+// ----------------------------------------------------
+// THREE.JS SCENE
+// ----------------------------------------------------
+
+const scene = new THREE.Scene();
+
+scene.background = new THREE.Color(0x07111c);
+scene.fog = new THREE.Fog(0x07111c, 15, 40);
+
+const camera = new THREE.PerspectiveCamera(
+    45,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    100
+);
+
+camera.position.set(0, 3.5, 13);
+camera.lookAt(0, 0.5, 0);
+
+const renderer = new THREE.WebGLRenderer({
+    antialias: true
+});
+
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.3;
+
+document.body.appendChild(renderer.domElement);
+
+// ----------------------------------------------------
+// LIGHTING
+// ----------------------------------------------------
+
+scene.add(new THREE.AmbientLight(0x54738c, 1.5));
+
+const mainLight = new THREE.SpotLight(
+    0x4ad9ff,
+    150
+);
+
+mainLight.position.set(-5, 8, 8);
+mainLight.angle = Math.PI / 5;
+mainLight.penumbra = 0.5;
+mainLight.decay = 2;
+mainLight.distance = 30;
+mainLight.castShadow = true;
+
+scene.add(mainLight);
+
+const secondaryLight = new THREE.SpotLight(
+    0x1b75ff,
+    100
+);
+
+secondaryLight.position.set(6, 6, -6);
+secondaryLight.angle = Math.PI / 4;
+secondaryLight.penumbra = 0.8;
+
+scene.add(secondaryLight);
+
+const frontLight = new THREE.PointLight(
+    0x00cfff,
+    30,
+    20
+);
+
+frontLight.position.set(0, 0, 5);
+
+scene.add(frontLight);
+
+const redLight = new THREE.PointLight(
+    0xff3344,
+    0,
+    10
+);
+
+redLight.position.set(0, 2, 3);
+
+scene.add(redLight);
+
+// ----------------------------------------------------
+// MATERIALS
+// ----------------------------------------------------
+
+const steel = new THREE.MeshStandardMaterial({
+    color: 0x283a4b,
+    metalness: 0.9,
+    roughness: 0.25
+});
+
+const darkSteel = new THREE.MeshStandardMaterial({
+    color: 0x111d29,
+    metalness: 0.85,
+    roughness: 0.35
+});
+
+const chrome = new THREE.MeshStandardMaterial({
+    color: 0xa9d9ec,
+    metalness: 0.95,
+    roughness: 0.15
+});
+
+const cyan = new THREE.MeshStandardMaterial({
+    color: 0x00bfff,
+    metalness: 0.4,
+    roughness: 0.2,
+    emissive: 0x006688,
+    emissiveIntensity: 1.5
+});
+
+const glowMaterial = new THREE.MeshBasicMaterial({
+    color: 0x00cfff
+});
+
+// ----------------------------------------------------
+// ENVIRONMENT
+// ----------------------------------------------------
+
+const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(200, 200),
+    new THREE.MeshStandardMaterial({
+        color: 0x091521,
+        metalness: 0.5,
+        roughness: 0.8
+    })
+);
+
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -4;
+floor.receiveShadow = true;
+
+scene.add(floor);
+
+const grid = new THREE.GridHelper(
+    200,
+    80,
+    0x164566,
+    0x102b42
+);
+
+grid.position.y = -3.98;
+
+scene.add(grid);
+
+// ----------------------------------------------------
+// VAULT
+// ----------------------------------------------------
+
+const vaultGroup = new THREE.Group();
+
+scene.add(vaultGroup);
+
+// Main vault housing
+
+const housing = new THREE.Mesh(
+    new THREE.BoxGeometry(7.5, 7.5, 1.4),
+    darkSteel
+);
+
+housing.position.z = -0.7;
+housing.castShadow = true;
+housing.receiveShadow = true;
+
+vaultGroup.add(housing);
+
+// Vault frame
+
+const frame = new THREE.Mesh(
+    new THREE.BoxGeometry(7.1, 7.1, 0.3),
+    steel
+);
+
+frame.position.z = 0.1;
+
+vaultGroup.add(frame);
+
+// Vault front plate
+
+const plate = new THREE.Mesh(
+    new THREE.BoxGeometry(6.6, 6.6, 0.5),
+    steel
+);
+
+plate.position.z = 0.35;
+plate.castShadow = true;
+
+vaultGroup.add(plate);
+
+// Outer ring
+
+const outerRing = new THREE.Mesh(
+    new THREE.TorusGeometry(3.05, 0.15, 16, 100),
+    chrome
+);
+
+outerRing.position.z = 0.65;
+
+vaultGroup.add(outerRing);
+
+// Inner ring
+
+const innerRing = new THREE.Mesh(
+    new THREE.TorusGeometry(2.85, 0.07, 16, 100),
+    cyan
+);
+
+innerRing.position.z = 0.67;
+
+vaultGroup.add(innerRing);
+
+// Door center
+
+const door = new THREE.Group();
+
+door.position.set(0, 0, 0.65);
+
+vaultGroup.add(door);
+
+const doorDisk = new THREE.Mesh(
+    new THREE.CylinderGeometry(
+        2.85,
+        2.85,
+        0.6,
+        96
+    ),
+    steel
+);
+
+doorDisk.rotation.x = Math.PI / 2;
+doorDisk.position.z = 0;
+
+door.add(doorDisk);
+
+// Door face
+
+const doorFace = new THREE.Mesh(
+    new THREE.CylinderGeometry(
+        2.65,
+        2.65,
+        0.12,
+        96
+    ),
+    darkSteel
+);
+
+doorFace.rotation.x = Math.PI / 2;
+doorFace.position.z = 0.32;
+
+door.add(doorFace);
+
+// Decorative face rings
+
+for (let r of [2.5, 2.3, 1.8]) {
+    const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(r, 0.04, 12, 100),
+        chrome
+    );
+
+    ring.position.z = 0.4;
+
+    door.add(ring);
+}
+
+// Central locking mechanism
+
+const centerHub = new THREE.Mesh(
+    new THREE.CylinderGeometry(
+        0.55,
+        0.55,
+        0.3,
+        48
+    ),
+    chrome
+);
+
+centerHub.rotation.x = Math.PI / 2;
+centerHub.position.z = 0.48;
+
+door.add(centerHub);
+
+// Central glow
+
+const hubGlow = new THREE.Mesh(
+    new THREE.CylinderGeometry(
+        0.3,
+        0.3,
+        0.1,
+        48
+    ),
+    glowMaterial
+);
+
+hubGlow.rotation.x = Math.PI / 2;
+hubGlow.position.z = 0.68;
+
+door.add(hubGlow);
+
+// ----------------------------------------------------
+// BOLTS
+// ----------------------------------------------------
+
+const boltPositions = [];
+
+for (let i = 0; i < 8; i++) {
+    const angle = i * Math.PI / 4;
+
+    boltPositions.push({
+        x: Math.cos(angle) * 2.7,
+        y: Math.sin(angle) * 2.7
+    });
+}
+
+boltPositions.forEach(pos => {
+    const bolt = new THREE.Mesh(
+        new THREE.CylinderGeometry(
+            0.15,
+            0.15,
+            0.15,
+            16
+        ),
+        chrome
+    );
+
+    bolt.rotation.x = Math.PI / 2;
+    bolt.position.set(pos.x, pos.y, 0.5);
+
+    door.add(bolt);
+
+    const notch = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.03, 0.02),
+        darkSteel
+    );
+
+    notch.position.z = 0.09;
+
+    bolt.add(notch);
+});
+
+// ----------------------------------------------------
+// TUMBLERS
+// ----------------------------------------------------
+
+const dialGroups = [];
+const dialTargets = [];
+const dialCurrent = [];
+
+function createNumberTexture(number) {
+    const canvas = document.createElement("canvas");
+
+    canvas.width = 256;
+    canvas.height = 256;
+
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#071726";
+    ctx.fillRect(0, 0, 256, 256);
+
+    const gradient = ctx.createLinearGradient(
+        0, 0, 256, 256
+    );
+
+    gradient.addColorStop(0, "#17364c");
+    gradient.addColorStop(0.5, "#0a1a28");
+    gradient.addColorStop(1, "#1e4057");
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(10, 10, 236, 236);
+
+    ctx.strokeStyle = "#42d9ff";
+    ctx.lineWidth = 5;
+
+    ctx.strokeRect(10, 10, 236, 236);
+
+    ctx.shadowColor = "#00cfff";
+    ctx.shadowBlur = 20;
+
+    ctx.fillStyle = "#d8f6ff";
+    ctx.font = "bold 150px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.fillText(number, 128, 130);
+
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = "#567b94";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(30, 220);
+    ctx.lineTo(226, 220);
+    ctx.stroke();
+
+    const texture = new THREE.CanvasTexture(canvas);
+
+    texture.colorSpace = THREE.SRGBColorSpace;
+
+    return texture;
+}
+
+function createDial(index) {
+    const dialGroup = new THREE.Group();
+
+    dialGroup.position.x = (index - 1.5) * 1.35;
+    dialGroup.position.y = 0.15;
+    dialGroup.position.z = 1.35;
+
+    door.add(dialGroup);
+
+    // Dial base
+
+    const base = new THREE.Mesh(
+        new THREE.BoxGeometry(1.05, 1.5, 0.7),
+        darkSteel
+    );
+
+    base.castShadow = true;
+    base.receiveShadow = true;
+
+    dialGroup.add(base);
+
+    // Outer frame
+
+    const frameMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 1.55, 0.15),
+        chrome
+    );
+
+    frameMesh.position.z = 0.4;
+
+    dialGroup.add(frameMesh);
+
+    // Tumbler block
+
+    const tumbler = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 1.3, 0.5),
+        steel
+    );
+
+    tumbler.position.z = 0.5;
+
+    dialGroup.add(tumbler);
+
+    // Number face
+
+    const numberFace = new THREE.Mesh(
+        new THREE.BoxGeometry(0.82, 1.1, 0.05),
+        new THREE.MeshStandardMaterial({
+            map: createNumberTexture(0),
+            metalness: 0.3,
+            roughness: 0.25
+        })
+    );
+
+    numberFace.position.z = 0.78;
+
+    dialGroup.add(numberFace);
+
+    // Glow indicator
+
+    const indicator = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 0.06, 0.04),
+        glowMaterial
+    );
+
+    indicator.position.y = 0.65;
+    indicator.position.z = 0.85;
+
+    dialGroup.add(indicator);
+
+    dialGroup.userData.numberFace = numberFace;
+
+    dialGroup.userData.tumbler = tumbler;
+
+    dialGroup.userData.base = base;
+
+    dialGroups.push(dialGroup);
+
+    dialTargets.push(0);
+
+    dialCurrent.push(0);
+
+    return dialGroup;
+}
+
+for (let i = 0; i < 4; i++) {
+    createDial(i);
+}
+
+// ----------------------------------------------------
+// NUMBER DISPLAY
+// ----------------------------------------------------
+
+function updateDials(value) {
+    for (let i = 0; i < 4; i++) {
+        const digit = value[i] !== undefined
+            ? Number(value[i])
+            : 0;
+
+        dialTargets[i] = digit;
+
+        dialGroups[i].userData.numberFace.material.map =
+            createNumberTexture(digit);
+
+        dialGroups[i].userData.numberFace.material.needsUpdate = true;
+    }
+}
+
+// ----------------------------------------------------
+// VAULT ANIMATION
+// ----------------------------------------------------
+
+let vaultOpened = false;
+let vaultClosing = false;
+
+function openVault() {
+    if (vaultOpened) return;
+
+    vaultOpened = true;
+    vaultClosing = false;
+
+    // Unlock central hub
+
+    centerHub.rotation.z += Math.PI * 2;
+
+    // Move the door away from the housing
+    // by rotating around its left edge.
+
+    door.position.set(-2.85, 0, 0.65);
+
+    door.rotation.y = 0;
+
+    door.position.x = -2.85;
+
+    door.position.z = 0.65;
+
+    door.userData.openTarget = -Math.PI / 2;
+}
+
+function closeVault() {
+    vaultClosing = true;
+    vaultOpened = false;
+
+    door.userData.openTarget = 0;
+
+    door.position.set(0, 0, 0.65);
+}
+
+function resetVault() {
+    vaultOpened = false;
+    vaultClosing = false;
+
+    door.rotation.y = 0;
+
+    door.position.set(0, 0, 0.65);
+}
+
+// ----------------------------------------------------
+// RESET
+// ----------------------------------------------------
+
+function resetGame() {
+    secret = "";
+    attempts = 0;
+    gameOver = false;
+    gameStarted = false;
+
+    historyPanel.innerHTML = "";
+    input.value = "";
+    message.textContent = "";
+    modal.style.display = "none";
+    updateCounter();
+    updateDials("");
+    resetVault();
+    input.disabled = true;
+    submitBtn.disabled = true;
+    clearBtn.disabled = true;
+    document.querySelectorAll(".key").forEach(button => button.disabled = true);
+    startBtn.style.display = "block";
+    startBtn.textContent = "START GAME";
+}
+
+function startGame() {
+    secret = generateSecret();
+    if (!/^\d{4}$/.test(secret) || new Set(secret).size !== 4) {
+        secret = "";
+        message.textContent = "Could not create a game code. Please try again.";
+        console.error("Generated an invalid Bulls & Cows secret.");
+        return;
+    }
+
+    attempts = 0;
+    gameOver = false;
+    gameStarted = true;
+    historyPanel.innerHTML = "";
+    input.value = "";
+    message.textContent = "";
+    modal.style.display = "none";
+    updateCounter();
+    updateDials("");
+    input.disabled = false;
+    submitBtn.disabled = false;
+    clearBtn.disabled = false;
+    document.querySelectorAll(".key").forEach(button => button.disabled = false);
+    startBtn.style.display = "none";
+    resetVault();
+    input.focus();
+}
+
+// ----------------------------------------------------
+// ANIMATION
+// ----------------------------------------------------
+
+const clock = new THREE.Clock();
+
+function animate() {
+    requestAnimationFrame(animate);
+
+    const dt = clock.getDelta();
+
+    const elapsed = clock.elapsedTime;
+
+    // Smooth tumbler rotation
+
+    for (let i = 0; i < 4; i++) {
+        dialCurrent[i] = THREE.MathUtils.lerp(
+            dialCurrent[i],
+            dialTargets[i],
+            Math.min(dt * 8, 1)
+        );
+
+        const group = dialGroups[i];
+
+        group.rotation.y =
+            Math.sin(elapsed * 0.5 + i) * 0.025;
+
+        group.rotation.x =
+            Math.sin(elapsed * 0.3 + i) * 0.015;
+
+        group.userData.tumbler.rotation.y =
+            dialCurrent[i] * 0.03;
+
+        group.userData.numberFace.rotation.y =
+            dialCurrent[i] * 0.03;
+    }
+
+    // Vault ring animation
+
+    outerRing.rotation.z = Math.sin(elapsed * 0.3) * 0.01;
+
+    innerRing.rotation.z = elapsed * 0.1;
+
+    // Hub rotation
+
+    if (!gameOver) {
+        centerHub.rotation.z += dt * 0.1;
+    }
+
+    // Opening animation
+
+    if (vaultOpened && door.userData.openTarget !== undefined) {
+        door.rotation.y = THREE.MathUtils.lerp(
+            door.rotation.y,
+            door.userData.openTarget,
+            dt * 1.8
+        );
+    }
+
+    // Closing animation
+
+    if (vaultClosing) {
+        door.rotation.y = THREE.MathUtils.lerp(
+            door.rotation.y,
+            0,
+            dt * 2
+        );
+
+        if (Math.abs(door.rotation.y) < 0.01) {
+            door.rotation.y = 0;
+            vaultClosing = false;
+        }
+    }
+
+    // Background lighting pulse
+
+    frontLight.intensity =
+        25 + Math.sin(elapsed * 2) * 5;
+
+    renderer.render(scene, camera);
+}
+
+// ----------------------------------------------------
+// RESIZE
+// ----------------------------------------------------
+
+window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(
+        window.innerWidth,
+        window.innerHeight
+    );
+
+    renderer.setPixelRatio(
+        Math.min(window.devicePixelRatio, 2)
+    );
+});
+
+// ----------------------------------------------------
+// START
+// ----------------------------------------------------
+
+resetGame();
+
+animate();
+
+</script>
+
+</body>
+</html>
